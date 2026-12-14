@@ -1,0 +1,1538 @@
+```html
+<!DOCTYPE html>
+<html lang="ml" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AMNOOZ Gym Tracker - സിംഗിൾ പാർട്സ് & PR ലോഗ്</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Malayalam -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Body Weight Progress -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Malayalam"', 'sans-serif'],
+                    },
+                    colors: {
+                        darkbg: '#0b0f19',
+                        cardbg: '#131a2a',
+                        cardborder: '#1e293b',
+                        emeraldAccent: '#10b981',
+                        amberAccent: '#f59e0b'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans Malayalam', sans-serif;
+            background-color: #0b0f19;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0f19;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        .tab-active {
+            color: #10b981;
+            border-bottom: 2px solid #10b981;
+        }
+        @media (max-width: 640px) {
+            .tab-active {
+                border-bottom: none;
+                color: #10b981;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 sm:pb-8">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal (Replaces confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-cardbg border border-cardborder rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center gap-3 text-amber-400 mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                <h3 id="confirm-title" class="text-lg font-bold">ഉറപ്പാക്കുക</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-300 text-sm mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">റദ്ദാക്കുക</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition">ശരി, തുടരുക</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="dumbbell" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">AMNOOZ Gym Tracker</h1>
+                    <p class="text-[11px] sm:text-xs text-emerald-400 font-medium">വർക്ക്ഔട്ട് • ബെസ്റ്റ് PR • ബോഡി അളവുകൾ</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="exportDataJSON()" title="ഡാറ്റ ബാക്കപ്പ് ചെയ്യുക" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition flex items-center gap-1.5 text-xs font-medium">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    <span class="hidden sm:inline">ബാക്കപ്പ്</span>
+                </button>
+                <button onclick="promptResetData()" title="ഡാറ്റ റീസെറ്റ് ചെയ്യുക" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-rose-950/60 text-slate-300 hover:text-rose-400 transition flex items-center gap-1.5 text-xs font-medium">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">റീസെറ്റ്</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Desktop Top Tabs -->
+        <nav class="hidden sm:block border-t border-slate-800/60 bg-slate-900/40">
+            <div class="max-w-5xl mx-auto px-4 flex gap-6">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn py-3.5 text-sm font-semibold flex items-center gap-2 text-slate-400 hover:text-white transition tab-active">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> ഡാഷ്‌ബോർഡ്
+                </button>
+                <button onclick="switchTab('workout')" data-tab="workout" class="nav-btn py-3.5 text-sm font-semibold flex items-center gap-2 text-slate-400 hover:text-white transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> വർക്ക്ഔട്ട് ലോഗ്
+                </button>
+                <button onclick="switchTab('prs')" data-tab="prs" class="nav-btn py-3.5 text-sm font-semibold flex items-center gap-2 text-slate-400 hover:text-white transition">
+                    <i data-lucide="trophy" class="w-4 h-4"></i> ബെസ്റ്റ് PR
+                </button>
+                <button onclick="switchTab('body')" data-tab="body" class="nav-btn py-3.5 text-sm font-semibold flex items-center gap-2 text-slate-400 hover:text-white transition">
+                    <i data-lucide="ruler" class="w-4 h-4"></i> ബോഡി അളവുകൾ
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- ==================== TAB 1: DASHBOARD (ഡാഷ്‌ബോർഡ്) ==================== -->
+        <section id="tab-dashboard" class="tab-section space-y-6">
+            
+            <!-- Sample Data Notice Banner (Visible only when sample data is active) -->
+            <div id="sample-banner" class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+                    <p class="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
+                        ആപ്പ് എങ്ങനെ പ്രവർത്തിക്കുന്നു എന്ന് കാണിക്കാൻ <span class="font-bold text-amber-300">സാമ്പിൾ ഡാറ്റ</span> ചേർത്തിട്ടുണ്ട്. നിങ്ങളുടെ സ്വന്തം വിവരങ്ങൾ ചേർക്കാൻ താഴെയുള്ള ബട്ടൺ അമർത്തുകയോ സാമ്പിൾ ഡാറ്റ മായ്ക്കുകയോ ചെയ്യാം.
+                    </p>
+                </div>
+                <button onclick="promptClearSampleData()" class="shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                    സാമ്പിൾ മായ്ക്കുക
+                </button>
+            </div>
+
+            <!-- Top Quick Stats Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <!-- Current Body Weight -->
+                <div class="bg-cardbg border border-cardborder rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-medium">ഇപ്പോഴത്തെ ബോഡി വെയ്റ്റ്</span>
+                        <i data-lucide="scale" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="dash-weight" class="text-2xl sm:text-3xl font-extrabold text-white">--</span>
+                            <span class="text-xs text-slate-400 font-semibold">kg</span>
+                        </div>
+                        <p id="dash-weight-diff" class="text-[11px] mt-1 font-medium text-slate-400">രേഖപ്പെടുത്തിയിട്ടില്ല</p>
+                    </div>
+                </div>
+
+                <!-- Last Workout Part & Sets -->
+                <div class="bg-cardbg border border-cardborder rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-medium">അവസാന വർക്ക്ഔട്ട്</span>
+                        <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+                    </div>
+                    <div>
+                        <div id="dash-last-part" class="text-lg sm:text-xl font-extrabold text-white truncate">--</div>
+                        <p id="dash-last-sets" class="text-xs mt-1 font-semibold text-emerald-400">0 സെറ്റുകൾ ചെയ്തു</p>
+                    </div>
+                </div>
+
+                <!-- Top Best PR -->
+                <div class="bg-cardbg border border-cardborder rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-medium">ഏറ്റവും ഉയർന്ന PR</span>
+                        <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="dash-top-pr" class="text-2xl sm:text-3xl font-extrabold text-amber-400">--</span>
+                            <span class="text-xs text-slate-400 font-semibold">kg</span>
+                        </div>
+                        <p id="dash-top-pr-name" class="text-[11px] mt-1 text-slate-300 truncate">--</p>
+                    </div>
+                </div>
+
+                <!-- Total Workouts Logged -->
+                <div class="bg-cardbg border border-cardborder rounded-2xl p-4 flex flex-col justify-between">
+                    <div class="flex items-center justify-between text-slate-400 mb-2">
+                        <span class="text-xs font-medium">ആകെ സെഷനുകൾ</span>
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-sky-400"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="dash-total-sessions" class="text-2xl sm:text-3xl font-extrabold text-white">0</span>
+                            <span class="text-xs text-slate-400 font-semibold">ദിവസം</span>
+                        </div>
+                        <p class="text-[11px] mt-1 text-slate-400">സിംഗിൾ പാർട്ട് ട്രെയിനിംഗ്</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Quick Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="switchTab('workout')" class="p-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm flex items-center justify-between shadow-lg shadow-emerald-950/50 transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        ഇന്നത്തെ വർക്ക്ഔട്ട് ചേർക്കുക
+                    </span>
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+                <button onclick="switchTab('body')" class="p-4 rounded-2xl bg-cardbg hover:bg-slate-800 border border-cardborder text-white font-bold text-sm flex items-center justify-between transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="ruler" class="w-5 h-5 text-sky-400"></i>
+                        ബോഡി വെയ്റ്റും മെഷർമെൻറ്സും അപ്ഡേറ്റ് ചെയ്യുക
+                    </span>
+                    <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400"></i>
+                </button>
+            </div>
+
+            <!-- Two Column Section: Recent Workouts & Latest Body Measurements -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left 7 Cols: Single Part Last Session & PR Summary -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-emerald-400"></i>
+                            ഓരോ ബോഡി പാർട്ടിലെയും അവസാന സെഷൻ
+                        </h2>
+                    </div>
+                    <div id="dash-parts-overview" class="space-y-3">
+                        <!-- Dynamically populated cards per body part -->
+                    </div>
+                </div>
+
+                <!-- Right 5 Cols: Latest Body Measurements Snapshot -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="user-check" class="w-4 h-4 text-sky-400"></i>
+                            ഇപ്പോഴത്തെ ബോഡി മെഷർമെൻറ്സ്
+                        </h2>
+                        <span id="dash-meas-date" class="text-xs text-slate-400">--</span>
+                    </div>
+                    <div class="bg-cardbg border border-cardborder rounded-2xl p-4">
+                        <div id="dash-measurements-grid" class="grid grid-cols-2 gap-3">
+                            <!-- Dynamically populated measurements -->
+                        </div>
+                    </div>
+
+                    <!-- Mini Best PR Highlight -->
+                    <div class="bg-cardbg border border-cardborder rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                                <i data-lucide="award" class="w-4 h-4"></i>
+                                പ്രധാന ബെസ്റ്റ് PR-കൾ
+                            </h3>
+                            <button onclick="switchTab('prs')" class="text-xs text-emerald-400 hover:underline">എല്ലാം കാണുക</button>
+                        </div>
+                        <div id="dash-pr-list" class="space-y-2.5">
+                            <!-- Top 4 PRs -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: WORKOUT LOG (വർക്ക്ഔട്ട് ലോഗ്) ==================== -->
+        <section id="tab-workout" class="tab-section hidden space-y-6">
+            
+            <!-- Step 1: Select Single Body Part -->
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">ഇന്നത്തെ വർക്ക്ഔട്ട് ലോഗ്</h2>
+                        <p class="text-xs text-slate-400">ഇന്ന് ട്രെയിൻ ചെയ്യുന്ന ബോഡി പാർട്ട് തിരഞ്ഞെടുക്കുക</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="workout-date" class="text-xs text-slate-400">തീയതി:</label>
+                        <input type="date" id="workout-date" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Body Part Selector Pills -->
+                <div id="body-part-selector" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-6">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- LAST TIME COMPARISON CARD (കഴിഞ്ഞ പ്രാവശ്യത്തെ വിവരങ്ങൾ) -->
+                <div id="last-session-banner" class="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 mb-6">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="history" class="w-4 h-4"></i>
+                            കഴിഞ്ഞ പ്രാവശ്യത്തെ വിവരങ്ങൾ (<span id="selected-part-label">ചെസ്റ്റ്</span>)
+                        </span>
+                        <span id="last-part-date" class="text-xs text-slate-400">--</span>
+                    </div>
+                    <div id="last-part-details" class="text-sm text-slate-200">
+                        <!-- Dynamically shows: കഴിഞ്ഞ പ്രാവശ്യം എത്ര സെറ്റ് ചെയ്തു, അവസാനം അടിച്ച വെയ്റ്റ് & PR -->
+                    </div>
+                </div>
+
+                <!-- Add Exercise Form -->
+                <div class="space-y-4">
+                    <h3 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                        <i data-lucide="dumbbell" class="w-4 h-4 text-emerald-400"></i>
+                        ഇന്നത്തെ എക്സർസൈസുകൾ ചേർക്കുക
+                    </h3>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+                        <div class="sm:col-span-5">
+                            <label class="block text-xs text-slate-400 mb-1">എക്സർസൈസ് പേര്</label>
+                            <input type="text" id="ex-name" list="exercise-suggestions" placeholder="ഉദാ: ബെഞ്ച് പ്രസ്സ് (Bench Press)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <datalist id="exercise-suggestions"></datalist>
+                        </div>
+                        <div class="grid grid-cols-3 sm:col-span-5 gap-2">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">വെയ്റ്റ് (kg)</label>
+                                <input type="number" step="0.5" id="ex-weight" placeholder="60" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">റെപ്സ് (Reps)</label>
+                                <input type="number" id="ex-reps" placeholder="10" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">സെറ്റുകൾ (Sets)</label>
+                                <input type="number" id="ex-sets" value="3" min="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            </div>
+                        </div>
+                        <div class="sm:col-span-2 flex items-end">
+                            <button onclick="addExerciseToDraft()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-1.5 transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i> ചേർക്കുക
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Draft Exercises List for Today's Session -->
+                    <div id="draft-exercises-container" class="hidden space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-300">ഇന്നത്തെ ലിസ്റ്റിൽ ചേർത്തവ:</span>
+                            <span id="draft-total-sets-badge" class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold">ആകെ സെറ്റുകൾ: 0</span>
+                        </div>
+                        <div id="draft-exercises-list" class="space-y-2"></div>
+                        
+                        <div class="pt-2">
+                            <label class="block text-xs text-slate-400 mb-1">കുറിപ്പുകൾ (Notes - ഓപ്ഷണൽ)</label>
+                            <input type="text" id="workout-notes" placeholder="ഉദാ: നല്ല പമ്പ് ഉണ്ടായിരുന്നു, അവസാന സെറ്റിൽ PR അടിച്ചു..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <button onclick="saveWorkoutSession()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            വർക്ക്ഔട്ട് സേവ് ചെയ്യുക
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workout History List -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="list-checks" class="w-4 h-4 text-emerald-400"></i>
+                        മുൻപ് ചെയ്ത വർക്ക്ഔട്ടുകൾ (History)
+                    </h3>
+                    <select id="history-filter-part" onchange="renderWorkoutHistory()" class="bg-cardbg border border-cardborder rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none">
+                        <option value="all">എല്ലാ പാർട്ടുകളും</option>
+                    </select>
+                </div>
+                <div id="workout-history-list" class="space-y-3">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: BEST PRs (ബെസ്റ്റ് പിആർ) ==================== -->
+        <section id="tab-prs" class="tab-section hidden space-y-6">
+            
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                            <i data-lucide="trophy" class="w-5 h-5 text-amber-400"></i>
+                            ബെസ്റ്റ് PR & അവസാനം അടിച്ചത് താരതമ്യം
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-1">നിങ്ങളുടെ എക്കാലത്തെയും മികച്ച വെയ്റ്റും (Best PR) അവസാനം ചെയ്ത സെഷനിലെ വെയ്റ്റും തമ്മിലുള്ള താരതമ്യം</p>
+                    </div>
+                    <button onclick="toggleManualPRForm()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i> പുതിയ PR ചേർക്കുക / തിരുത്തുക
+                    </button>
+                </div>
+
+                <!-- Manual PR Add/Edit Form -->
+                <div id="manual-pr-form" class="hidden bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 mb-6 space-y-3">
+                    <h3 class="text-sm font-bold text-amber-400">ബെസ്റ്റ് PR നേരിട്ട് രേഖപ്പെടുത്തുക</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">ബോഡി പാർട്ട്</label>
+                            <select id="pr-part" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">എക്സർസൈസ് പേര്</label>
+                            <input type="text" id="pr-exercise" placeholder="ഉദാ: ഡെഡ്‌ലിഫ്റ്റ്" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">ബെസ്റ്റ് PR (kg)</label>
+                                <input type="number" step="0.5" id="pr-weight" placeholder="100" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">റെപ്സ്</label>
+                                <input type="number" id="pr-reps" value="1" min="1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+                            </div>
+                        </div>
+                        <div class="flex items-end gap-2">
+                            <button onclick="saveManualPR()" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">സേവ്</button>
+                            <button onclick="toggleManualPRForm()" class="py-2 px-3 rounded-xl bg-slate-800 text-slate-300 text-sm">റദ്ദാക്കുക</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter by Body Part -->
+                <div class="flex gap-2 overflow-x-auto pb-2 mb-4" id="pr-filter-pills"></div>
+
+                <!-- PR Cards Grid -->
+                <div id="prs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: BODY STATS & MEASUREMENTS (ബോഡി അളവുകൾ) ==================== -->
+        <section id="tab-body" class="tab-section hidden space-y-6">
+            
+            <!-- Body Weight & Measurements Input Card -->
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                            <i data-lucide="ruler" class="w-5 h-5 text-sky-400"></i>
+                            ബോഡി വെയ്റ്റും മെഷർമെൻറ്സും രേഖപ്പെടുത്തുക
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">നിങ്ങളുടെ ശരീരഭാരവും അളവുകളും കൃത്യമായി അപ്ഡേറ്റ് ചെയ്യുക</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <!-- Unit Toggle (Inch / CM) -->
+                        <div class="bg-slate-900 p-1 rounded-xl border border-slate-700 flex text-xs font-bold">
+                            <button id="unit-inch-btn" onclick="setMeasurementUnit('inch')" class="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 transition">ഇഞ്ച് (Inch)</button>
+                            <button id="unit-cm-btn" onclick="setMeasurementUnit('cm')" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">സെ.മീ (cm)</button>
+                        </div>
+                        <input type="date" id="body-date" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Form Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-5">
+                    <div class="col-span-2 sm:col-span-1 bg-emerald-950/30 border border-emerald-500/30 p-3 rounded-xl">
+                        <label class="block text-xs font-bold text-emerald-400 mb-1">ബോഡി വെയ്റ്റ് (kg) *</label>
+                        <input type="number" step="0.1" id="meas-weight" placeholder="ഉദാ: 74.5" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white font-bold focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">ചെസ്റ്റ് (Chest)</label>
+                        <input type="number" step="0.1" id="meas-chest" placeholder="40.0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">അരക്കെട്ട് / വയർ (Waist)</label>
+                        <input type="number" step="0.1" id="meas-waist" placeholder="32.0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">കൈ / ബൈസെപ്സ് (Biceps)</label>
+                        <input type="number" step="0.1" id="meas-biceps" placeholder="15.0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">ഷോൾഡർ (Shoulders)</label>
+                        <input type="number" step="0.1" id="meas-shoulders" placeholder="46.5" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">തുട (Thighs)</label>
+                        <input type="number" step="0.1" id="meas-thighs" placeholder="23.0" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+                        <label class="block text-xs text-slate-300 mb-1">കാഫ് (Calf)</label>
+                        <input type="number" step="0.1" id="meas-calf" placeholder="15.5" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="saveBodyStats()" class="w-full h-[66px] rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="save" class="w-4 h-4"></i> അളവുകൾ സേവ് ചെയ്യുക
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weight Progress Chart -->
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-4 sm:p-6">
+                <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
+                    <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+                    ബോഡി വെയ്റ്റ് മാറ്റങ്ങൾ (Weight Progress)
+                </h3>
+                <div class="relative h-60 w-full">
+                    <canvas id="weightChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Measurement History Table/Cards -->
+            <div class="space-y-3">
+                <h3 class="text-base font-bold text-white">മുൻപത്തെ ബോഡി വെയ്റ്റ് & മെഷർമെൻറ്സ് ചരിത്രം</h3>
+                <div id="body-history-list" class="space-y-3">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0f1623]/95 backdrop-blur-lg border-t border-slate-800 px-2 py-1.5">
+        <div class="grid grid-cols-4 gap-1">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 tab-active">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">ഡാഷ്‌ബോർഡ്</span>
+            </button>
+            <button onclick="switchTab('workout')" data-tab="workout" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400">
+                <i data-lucide="plus-circle" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">വർക്ക്ഔട്ട്</span>
+            </button>
+            <button onclick="switchTab('prs')" data-tab="prs" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400">
+                <i data-lucide="trophy" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">ബെസ്റ്റ് PR</span>
+            </button>
+            <button onclick="switchTab('body')" data-tab="body" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400">
+                <i data-lucide="ruler" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">ബോഡി അളവ്</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // ==================== DATA & CONSTANTS ====================
+        const STORAGE_KEY = 'malayalam_single_part_fitness_v1';
+
+        const BODY_PARTS = [
+            { id: 'chest', name: 'ചെസ്റ്റ് (Chest)', short: 'ചെസ്റ്റ്', color: 'emerald', suggestions: ['ബെഞ്ച് പ്രസ്സ് (Bench Press)', 'ഇൻക്ലൈൻ ഡംബെൽ പ്രസ്സ് (Incline DB Press)', 'കേബിൾ ഫ്ലൈ (Cable Fly)', 'പെക്ക് ഡെക്ക് ഫ്ലൈ (Pec Deck)', 'ഡിപ്സ് (Chest Dips)'] },
+            { id: 'back', name: 'ബാക്ക് (Back)', short: 'ബാക്ക്', color: 'sky', suggestions: ['ഡെഡ്‌ലിഫ്റ്റ് (Deadlift)', 'ലാറ്റ് പുൾഡൗൺ (Lat Pulldown)', 'ബെന്റ് ഓവർ റോ (Barbell Row)', 'സീറ്റഡ് കേബിൾ റോ (Seated Row)', 'പുൾ-അപ്സ് (Pull-ups)'] },
+            { id: 'legs', name: 'ലെഗ്സ് (Legs)', short: 'ലെഗ്സ്', color: 'amber', suggestions: ['സ്ക്വാട്ട് (Barbell Squat)', 'ലെഗ് പ്രസ്സ് (Leg Press)', 'ലെഗ് എക്സ്റ്റൻഷൻ (Leg Extension)', 'ഹാംസ്ട്രിംഗ് കേൾ (Leg Curl)', 'കാഫ് റെയ്സ് (Calf Raise)'] },
+            { id: 'shoulders', name: 'ഷോൾഡർ (Shoulders)', short: 'ഷോൾഡർ', color: 'purple', suggestions: ['ഓവർഹെഡ് പ്രസ്സ് (OHP)', 'ഡംബെൽ ഷോൾഡർ പ്രസ്സ്', 'ലാറ്ററൽ റെയ്സ് (Lateral Raise)', 'ഫെയ്സ് പുൾ (Face Pull)', 'ഷ്രഗ്സ് (Shrugs)'] },
+            { id: 'biceps', name: 'ബൈസെപ്സ് (Biceps)', short: 'ബൈസെപ്സ്', color: 'rose', suggestions: ['ബാർബെൽ കേൾ (Barbell Curl)', 'ഡംബെൽ കേൾ (Dumbbell Curl)', 'ഹാമർ കേൾ (Hammer Curl)', 'പ്രീച്ചർ കേൾ (Preacher Curl)'] },
+            { id: 'triceps', name: 'ട്രൈസെപ്സ് (Triceps)', short: 'ട്രൈസെപ്സ്', color: 'orange', suggestions: ['ട്രൈസെപ് പുഷ്ഡൗൺ (Pushdown)', 'സ്കൾ ക്രഷർ (Skull Crusher)', 'ഓവർഹെഡ് എക്സ്റ്റൻഷൻ', 'ക്ലോസ് ഗ്രിപ്പ് ബെഞ്ച് പ്രസ്സ്'] },
+            { id: 'abs', name: 'ആബ്സ് (Abs)', short: 'ആബ്സ്', color: 'teal', suggestions: ['ഹാംഗിംഗ് ലെഗ് റെയ്സ്', 'കേബിൾ ക്രഞ്ച്', 'പ്ലാങ്ക് (Plank)', 'റഷ്യൻ ട്വിസ്റ്റ്'] }
+        ];
+
+        // Default realistic Malayalam sample data
+        const SAMPLE_DATA = {
+            isSample: true,
+            unit: 'inch',
+            selectedPart: 'chest',
+            workouts: [
+                {
+                    id: 'w_101',
+                    date: getOffsetDate(-2),
+                    partId: 'chest',
+                    totalSets: 14,
+                    notes: 'നല്ല എനർജി ഉണ്ടായിരുന്നു. ബെഞ്ച് പ്രസ്സിൽ പുതിയ PR അടിച്ചു!',
+                    exercises: [
+                        { name: 'ബെഞ്ച് പ്രസ്സ് (Bench Press)', weight: 85, reps: 6, sets: 4 },
+                        { name: 'ഇൻക്ലൈൻ ഡംബെൽ പ്രസ്സ് (Incline DB Press)', weight: 30, reps: 10, sets: 4 },
+                        { name: 'കേബിൾ ഫ്ലൈ (Cable Fly)', weight: 20, reps: 12, sets: 3 },
+                        { name: 'പെക്ക് ഡെക്ക് ഫ്ലൈ (Pec Deck)', weight: 55, reps: 12, sets: 3 }
+                    ]
+                },
+                {
+                    id: 'w_102',
+                    date: getOffsetDate(-4),
+                    partId: 'back',
+                    totalSets: 15,
+                    notes: 'കഴിഞ്ഞ പ്രാവശ്യം 15 സെറ്റ് ബാക്ക് വർക്ക്ഔട്ട് പൂർത്തിയാക്കി.',
+                    exercises: [
+                        { name: 'ഡെഡ്‌ലിഫ്റ്റ് (Deadlift)', weight: 120, reps: 5, sets: 4 },
+                        { name: 'ലാറ്റ് പുൾഡൗൺ (Lat Pulldown)', weight: 65, reps: 10, sets: 4 },
+                        { name: 'ബെന്റ് ഓവർ റോ (Barbell Row)', weight: 70, reps: 8, sets: 4 },
+                        { name: 'സീറ്റഡ് കേബിൾ റോ (Seated Row)', weight: 60, reps: 12, sets: 3 }
+                    ]
+                },
+                {
+                    id: 'w_103',
+                    date: getOffsetDate(-6),
+                    partId: 'legs',
+                    totalSets: 13,
+                    notes: 'ഹെവി സ്ക്വാട്ട് സെഷൻ.',
+                    exercises: [
+                        { name: 'സ്ക്വാട്ട് (Barbell Squat)', weight: 105, reps: 6, sets: 4 },
+                        { name: 'ലെഗ് പ്രസ്സ് (Leg Press)', weight: 180, reps: 10, sets: 4 },
+                        { name: 'ലെഗ് എക്സ്റ്റൻഷൻ (Leg Extension)', weight: 50, reps: 12, sets: 3 },
+                        { name: 'കാഫ് റെയ്സ് (Calf Raise)', weight: 60, reps: 15, sets: 2 }
+                    ]
+                }
+            ],
+            prs: {
+                'ബെഞ്ച് പ്രസ്സ് (Bench Press)': { partId: 'chest', weight: 90, reps: 3, date: getOffsetDate(-15) },
+                'ഡെഡ്‌ലിഫ്റ്റ് (Deadlift)': { partId: 'back', weight: 130, reps: 2, date: getOffsetDate(-20) },
+                'സ്ക്വാട്ട് (Barbell Squat)': { partId: 'legs', weight: 115, reps: 4, date: getOffsetDate(-12) },
+                'ഓവർഹെഡ് പ്രസ്സ് (OHP)': { partId: 'shoulders', weight: 55, reps: 6, date: getOffsetDate(-10) },
+                'ബാർബെൽ കേൾ (Barbell Curl)': { partId: 'biceps', weight: 40, reps: 8, date: getOffsetDate(-8) }
+            },
+            bodyLogs: [
+                {
+                    id: 'b_1',
+                    date: getOffsetDate(-30),
+                    weight: 76.2,
+                    chest: 39.5,
+                    waist: 33.5,
+                    biceps: 14.8,
+                    shoulders: 46.0,
+                    thighs: 22.5,
+                    calf: 15.2
+                },
+                {
+                    id: 'b_2',
+                    date: getOffsetDate(-15),
+                    weight: 75.1,
+                    chest: 40.0,
+                    waist: 32.8,
+                    biceps: 15.1,
+                    shoulders: 46.5,
+                    thighs: 22.8,
+                    calf: 15.4
+                },
+                {
+                    id: 'b_3',
+                    date: getOffsetDate(-1),
+                    weight: 74.3,
+                    chest: 40.5,
+                    waist: 32.0,
+                    biceps: 15.4,
+                    shoulders: 47.0,
+                    thighs: 23.2,
+                    calf: 15.5
+                }
+            ]
+        };
+
+        let appData = loadAppData();
+        let draftExercises = [];
+        let selectedPRFilter = 'all';
+        let weightChartInstance = null;
+
+        // ==================== HELPER FUNCTIONS ====================
+        function getOffsetDate(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        function formatMalayalamDate(dateStr) {
+            if (!dateStr) return '--';
+            const months = ['ജനു', 'ഫെബ്രു', 'മാർച്ച്', 'ഏപ്രിൽ', 'മേയ്', 'ജൂൺ', 'ജൂലൈ', 'ഓഗസ്റ്റ്', 'സെപ്റ്റം', 'ഒക്ടോ', 'നവം', 'ഡിസം'];
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const year = parts[0];
+            const month = months[parseInt(parts[1], 10) - 1] || parts[1];
+            const day = parseInt(parts[2], 10);
+            return `${day} ${month} ${year}`;
+        }
+
+        function getPartInfo(partId) {
+            return BODY_PARTS.find(p => p.id === partId) || { id: partId, name: partId, short: partId, color: 'emerald', suggestions: [] };
+        }
+
+        function loadAppData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    return JSON.parse(raw);
+                }
+            } catch (e) {
+                console.error('Error reading localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(SAMPLE_DATA));
+        }
+
+        function saveAppData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast('ഡാറ്റ സേവ് ചെയ്യുന്നതിൽ പിശക് സംഭവിച്ചു.', 'error');
+            }
+        }
+
+        // Custom Toast Notification (No alert())
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-950 border-rose-500 text-rose-200' :
+                            type === 'pr' ? 'bg-amber-950 border-amber-400 text-amber-200' :
+                            'bg-emerald-950 border-emerald-500 text-emerald-200';
+            const iconName = type === 'error' ? 'alert-circle' : type === 'pr' ? 'trophy' : 'check-circle';
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-semibold transition-all duration-300 transform translate-y-0 ${bgClass}`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Custom Confirm Modal (No confirm())
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+        }
+
+        // ==================== NAVIGATION ====================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'workout') renderWorkoutTab();
+            if (tabId === 'prs') renderPRTab();
+            if (tabId === 'body') renderBodyTab();
+        }
+
+        // ==================== DASHBOARD RENDERING ====================
+        function renderDashboard() {
+            // Sample banner visibility
+            const sampleBanner = document.getElementById('sample-banner');
+            if (appData.isSample) {
+                sampleBanner.classList.remove('hidden');
+            } else {
+                sampleBanner.classList.add('hidden');
+            }
+
+            // Sort body logs by date descending
+            const sortedBody = [...appData.bodyLogs].sort((a, b) => b.date.localeCompare(a.date));
+            if (sortedBody.length > 0) {
+                const latest = sortedBody[0];
+                document.getElementById('dash-weight').textContent = latest.weight;
+                document.getElementById('dash-meas-date').textContent = formatMalayalamDate(latest.date);
+
+                if (sortedBody.length > 1) {
+                    const prev = sortedBody[1];
+                    const diff = (latest.weight - prev.weight).toFixed(1);
+                    const sign = diff > 0 ? '+' : '';
+                    const color = diff < 0 ? 'text-emerald-400' : diff > 0 ? 'text-amber-400' : 'text-slate-400';
+                    document.getElementById('dash-weight-diff').innerHTML = `<span class="${color}">${sign}${diff} kg</span> (കഴിഞ്ഞ തവണ: ${prev.weight} kg)`;
+                } else {
+                    document.getElementById('dash-weight-diff').textContent = `${formatMalayalamDate(latest.date)}-ന് രേഖപ്പെടുത്തിയത്`;
+                }
+            } else {
+                document.getElementById('dash-weight').textContent = '--';
+                document.getElementById('dash-weight-diff').textContent = 'രേഖപ്പെടുത്തിയിട്ടില്ല';
+                document.getElementById('dash-meas-date').textContent = '--';
+            }
+
+            // Sort workouts by date descending
+            const sortedWorkouts = [...appData.workouts].sort((a, b) => b.date.localeCompare(a.date));
+            document.getElementById('dash-total-sessions').textContent = sortedWorkouts.length;
+
+            if (sortedWorkouts.length > 0) {
+                const lastW = sortedWorkouts[0];
+                const part = getPartInfo(lastW.partId);
+                document.getElementById('dash-last-part').textContent = part.short;
+                document.getElementById('dash-last-sets').textContent = `${lastW.totalSets} സെറ്റുകൾ (${formatMalayalamDate(lastW.date)})`;
+            } else {
+                document.getElementById('dash-last-part').textContent = '--';
+                document.getElementById('dash-last-sets').textContent = 'വർക്ക്ഔട്ട് ചേർത്തിട്ടില്ല';
+            }
+
+            // Top PR
+            const prEntries = Object.entries(appData.prs);
+            if (prEntries.length > 0) {
+                prEntries.sort((a, b) => b[1].weight - a[1].weight);
+                const [topName, topData] = prEntries[0];
+                document.getElementById('dash-top-pr').textContent = topData.weight;
+                document.getElementById('dash-top-pr-name').textContent = `${topName} (${topData.reps} reps)`;
+            } else {
+                document.getElementById('dash-top-pr').textContent = '--';
+                document.getElementById('dash-top-pr-name').textContent = 'PR രേഖപ്പെടുത്തിയിട്ടില്ല';
+            }
+
+            // Single-Part Last Session Overview Cards
+            const partsContainer = document.getElementById('dash-parts-overview');
+            partsContainer.innerHTML = '';
+            BODY_PARTS.forEach(part => {
+                const partWorkouts = sortedWorkouts.filter(w => w.partId === part.id);
+                const lastSession = partWorkouts[0];
+
+                let contentHTML = '';
+                if (lastSession) {
+                    const topEx = [...lastSession.exercises].sort((a, b) => b.weight - a.weight)[0];
+                    contentHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-800/80 text-xs">
+                            <span class="text-slate-300">കഴിഞ്ഞ പ്രാവശ്യം: <strong class="text-emerald-400">${lastSession.totalSets} സെറ്റുകൾ</strong></span>
+                            <span class="text-slate-300">അവസാനം അടിച്ചത്: <strong class="text-white">${topEx ? `${topEx.name} (${topEx.weight}kg × ${topEx.reps})` : '--'}</strong></span>
+                        </div>
+                    `;
+                } else {
+                    contentHTML = `<p class="text-xs text-slate-500 mt-1">ഈ പാർട്ടിൽ ഇതുവരെ വർക്ക്ഔട്ട് രേഖപ്പെടുത്തിയിട്ടില്ല.</p>`;
+                }
+
+                partsContainer.innerHTML += `
+                    <div onclick="quickLogPart('${part.id}')" class="cursor-pointer bg-cardbg hover:bg-slate-800/80 border border-cardborder rounded-2xl p-3.5 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-sm text-white">${part.name}</span>
+                            <span class="text-[11px] text-slate-400">${lastSession ? formatMalayalamDate(lastSession.date) : 'പുതിയത്'}</span>
+                        </div>
+                        ${contentHTML}
+                    </div>
+                `;
+            });
+
+            // Latest Measurements Grid
+            const measGrid = document.getElementById('dash-measurements-grid');
+            const latestMeas = sortedBody[0] || {};
+            const prevMeas = sortedBody[1] || null;
+            const unitLabel = appData.unit === 'cm' ? 'cm' : '"';
+
+            const measItems = [
+                { key: 'chest', label: 'ചെസ്റ്റ് (Chest)' },
+                { key: 'waist', label: 'വയർ (Waist)' },
+                { key: 'biceps', label: 'കൈ (Biceps)' },
+                { key: 'shoulders', label: 'ഷോൾഡർ' },
+                { key: 'thighs', label: 'തുട (Thighs)' },
+                { key: 'calf', label: 'കാഫ് (Calf)' }
+            ];
+
+            measGrid.innerHTML = measItems.map(item => {
+                const val = latestMeas[item.key];
+                let diffBadge = '';
+                if (val && prevMeas && prevMeas[item.key]) {
+                    const diff = (val - prevMeas[item.key]).toFixed(1);
+                    if (diff != 0) {
+                        const sign = diff > 0 ? '+' : '';
+                        diffBadge = `<span class="text-[10px] ml-1 ${diff > 0 ? 'text-emerald-400' : 'text-sky-400'}">(${sign}${diff})</span>`;
+                    }
+                }
+                return `
+                    <div class="bg-slate-900/80 border border-slate-800/80 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">${item.label}</div>
+                        <div class="text-sm font-bold text-white mt-0.5">
+                            ${val ? `${val}${unitLabel}` : '--'}${diffBadge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Top 4 PRs on Dashboard
+            const dashPRList = document.getElementById('dash-pr-list');
+            if (prEntries.length === 0) {
+                dashPRList.innerHTML = `<p class="text-xs text-slate-500">ബെസ്റ്റ് PR വിവരങ്ങൾ ലഭ്യമല്ല.</p>`;
+            } else {
+                dashPRList.innerHTML = prEntries.slice(0, 4).map(([name, info]) => {
+                    const lastLift = findLastLiftForExercise(name);
+                    return `
+                        <div class="flex items-center justify-between text-xs bg-slate-900/70 p-2.5 rounded-xl border border-slate-800/70">
+                            <div>
+                                <div class="font-bold text-slate-200">${name}</div>
+                                <div class="text-[10px] text-slate-400">അവസാനം: ${lastLift ? `${lastLift.weight}kg × ${lastLift.reps}` : '--'}</div>
+                            </div>
+                            <div class="text-right">
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 font-extrabold">PR: ${info.weight} kg</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function quickLogPart(partId) {
+            appData.selectedPart = partId;
+            saveAppData();
+            switchTab('workout');
+        }
+
+        // ==================== WORKOUT LOGGING ====================
+        function renderWorkoutTab() {
+            const dateInput = document.getElementById('workout-date');
+            if (!dateInput.value) {
+                dateInput.value = getOffsetDate(0);
+            }
+
+            // Render Body Part Selector Buttons
+            const selector = document.getElementById('body-part-selector');
+            selector.innerHTML = BODY_PARTS.map(part => {
+                const isSelected = appData.selectedPart === part.id;
+                return `
+                    <button onclick="selectWorkoutPart('${part.id}')" class="p-2.5 rounded-xl text-xs font-bold border transition text-center ${
+                        isSelected 
+                        ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300 shadow-md shadow-emerald-950' 
+                        : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    }">
+                        ${part.short}
+                    </button>
+                `;
+            }).join('');
+
+            // Update Exercise Datalist Suggestions
+            const currentPart = getPartInfo(appData.selectedPart);
+            document.getElementById('selected-part-label').textContent = currentPart.name;
+            const datalist = document.getElementById('exercise-suggestions');
+            datalist.innerHTML = currentPart.suggestions.map(s => `<option value="${s}">`).join('');
+
+            // Show Last Session Comparison for Selected Single Part
+            const partWorkouts = appData.workouts
+                .filter(w => w.partId === appData.selectedPart)
+                .sort((a, b) => b.date.localeCompare(a.date));
+
+            const lastDateEl = document.getElementById('last-part-date');
+            const lastDetailsEl = document.getElementById('last-part-details');
+
+            if (partWorkouts.length > 0) {
+                const last = partWorkouts[0];
+                lastDateEl.textContent = formatMalayalamDate(last.date);
+                const exSummary = last.exercises.map(ex => {
+                    const pr = appData.prs[ex.name];
+                    const prText = pr ? ` <span class="text-amber-400 text-[11px]">(Best PR: ${pr.weight}kg)</span>` : '';
+                    return `<li class="flex items-center justify-between py-1 border-b border-slate-800/60 last:border-0">
+                        <span>${ex.name}${prText}</span>
+                        <span class="font-bold text-white">${ex.weight} kg × ${ex.reps} reps <span class="text-slate-400 font-normal">(${ex.sets} sets)</span></span>
+                    </li>`;
+                }).join('');
+
+                lastDetailsEl.innerHTML = `
+                    <div class="flex flex-wrap gap-3 mb-2.5">
+                        <span class="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold">
+                            കഴിഞ്ഞ പ്രാവശ്യം ചെയ്ത ആകെ സെറ്റുകൾ: ${last.totalSets} sets
+                        </span>
+                    </div>
+                    <ul class="text-xs space-y-1 text-slate-300">${exSummary}</ul>
+                `;
+            } else {
+                lastDateEl.textContent = 'രേഖകളില്ല';
+                lastDetailsEl.innerHTML = `<p class="text-xs text-slate-400">ഈ ബോഡി പാർട്ടിൽ മുൻപ് വർക്ക്ഔട്ടുകൾ ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല. ഇന്നത്തെ സെഷൻ തുടങ്ങാം!</p>`;
+            }
+
+            // Populate History Filter Dropdown
+            const filterSelect = document.getElementById('history-filter-part');
+            const currentFilter = filterSelect.value || 'all';
+            filterSelect.innerHTML = `<option value="all">എല്ലാ പാർട്ടുകളും</option>` + 
+                BODY_PARTS.map(p => `<option value="${p.id}" ${currentFilter === p.id ? 'selected' : ''}>${p.name}</option>`).join('');
+
+            renderDraftExercises();
+            renderWorkoutHistory();
+            lucide.createIcons();
+        }
+
+        function selectWorkoutPart(partId) {
+            appData.selectedPart = partId;
+            saveAppData();
+            renderWorkoutTab();
+        }
+
+        function addExerciseToDraft() {
+            const name = document.getElementById('ex-name').value.trim();
+            const weight = parseFloat(document.getElementById('ex-weight').value);
+            const reps = parseInt(document.getElementById('ex-reps').value, 10);
+            const sets = parseInt(document.getElementById('ex-sets').value, 10);
+
+            if (!name) {
+                showToast('ദയവായി എക്സർസൈസിന്റെ പേര് നൽകുക.', 'error');
+                return;
+            }
+            if (isNaN(weight) || weight < 0) {
+                showToast('ശരിയായ വെയ്റ്റ് (kg) നൽകുക.', 'error');
+                return;
+            }
+            if (isNaN(reps) || reps <= 0 || isNaN(sets) || sets <= 0) {
+                showToast('റെപ്സും സെറ്റുകളും ശരിയായി നൽകുക.', 'error');
+                return;
+            }
+
+            draftExercises.push({ name, weight, reps, sets });
+            
+            // Clear inputs for next exercise
+            document.getElementById('ex-name').value = '';
+            document.getElementById('ex-weight').value = '';
+            document.getElementById('ex-reps').value = '';
+            document.getElementById('ex-sets').value = '3';
+
+            renderDraftExercises();
+            showToast(`${name} ലിസ്റ്റിലേക്ക് ചേർത്തു.`);
+        }
+
+        function removeDraftExercise(index) {
+            draftExercises.splice(index, 1);
+            renderDraftExercises();
+        }
+
+        function renderDraftExercises() {
+            const container = document.getElementById('draft-exercises-container');
+            const list = document.getElementById('draft-exercises-list');
+            const badge = document.getElementById('draft-total-sets-badge');
+
+            if (draftExercises.length === 0) {
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.classList.remove('hidden');
+            const totalSets = draftExercises.reduce((sum, item) => sum + item.sets, 0);
+            badge.textContent = `ആകെ സെറ്റുകൾ: ${totalSets}`;
+
+            list.innerHTML = draftExercises.map((ex, idx) => {
+                const currentPR = appData.prs[ex.name];
+                const isNewPR = !currentPR || ex.weight > currentPR.weight || (ex.weight === currentPR.weight && ex.reps > currentPR.reps);
+                return `
+                    <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-sm text-white">${ex.name}</span>
+                                ${isNewPR ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-extrabold">പുതിയ PR! 🏆</span>' : ''}
+                            </div>
+                            <div class="text-xs text-slate-400 mt-0.5">
+                                <strong class="text-emerald-400">${ex.weight} kg</strong> × ${ex.reps} reps • <strong class="text-white">${ex.sets} സെറ്റുകൾ</strong>
+                            </div>
+                        </div>
+                        <button onclick="removeDraftExercise(${idx})" class="p-2 text-slate-400 hover:text-rose-400 transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function saveWorkoutSession() {
+            if (draftExercises.length === 0) {
+                showToast('കുറഞ്ഞത് ഒരു എക്സർസൈസ് എങ്കിലും ചേർക്കുക.', 'error');
+                return;
+            }
+
+            const date = document.getElementById('workout-date').value || getOffsetDate(0);
+            const notes = document.getElementById('workout-notes').value.trim();
+            const totalSets = draftExercises.reduce((sum, item) => sum + item.sets, 0);
+
+            let newPRCount = 0;
+
+            // Auto-update Best PRs
+            draftExercises.forEach(ex => {
+                const existing = appData.prs[ex.name];
+                if (!existing || ex.weight > existing.weight || (ex.weight === existing.weight && ex.reps > existing.reps)) {
+                    appData.prs[ex.name] = {
+                        partId: appData.selectedPart,
+                        weight: ex.weight,
+                        reps: ex.reps,
+                        date: date
+                    };
+                    newPRCount++;
+                }
+            });
+
+            const newSession = {
+                id: 'w_' + Date.now(),
+                date: date,
+                partId: appData.selectedPart,
+                totalSets: totalSets,
+                notes: notes,
+                exercises: [...draftExercises]
+            };
+
+            appData.workouts.unshift(newSession);
+            appData.isSample = false;
+            saveAppData();
+
+            // Reset draft
+            draftExercises = [];
+            document.getElementById('workout-notes').value = '';
+            renderWorkoutTab();
+
+            if (newPRCount > 0) {
+                showToast(`അഭിനന്ദനങ്ങൾ! വർക്ക്ഔട്ട് സേവ് ചെയ്തു + ${newPRCount} പുതിയ ബെസ്റ്റ് PR നേടി! 🏆`, 'pr');
+            } else {
+                showToast('വർക്ക്ഔട്ട് വിജയകരമായി സേവ് ചെയ്തു!');
+            }
+        }
+
+        function deleteWorkout(id) {
+            showConfirm('വർക്ക്ഔട്ട് മായ്ക്കുക', 'ഈ വർക്ക്ഔട്ട് രേഖ സ്ഥിരമായി മായ്ക്കണമോ?', () => {
+                appData.workouts = appData.workouts.filter(w => w.id !== id);
+                saveAppData();
+                renderWorkoutTab();
+                showToast('വർക്ക്ഔട്ട് മായ്ച്ചു.');
+            });
+        }
+
+        function renderWorkoutHistory() {
+            const list = document.getElementById('workout-history-list');
+            const filterPart = document.getElementById('history-filter-part').value;
+
+            let filtered = [...appData.workouts].sort((a, b) => b.date.localeCompare(a.date));
+            if (filterPart && filterPart !== 'all') {
+                filtered = filtered.filter(w => w.partId === filterPart);
+            }
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="bg-cardbg border border-cardborder rounded-2xl p-6 text-center text-xs text-slate-400">വർക്ക്ഔട്ട് ചരിത്രം ലഭ്യമല്ല.</div>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(w => {
+                const part = getPartInfo(w.partId);
+                return `
+                    <div class="bg-cardbg border border-cardborder rounded-2xl p-4">
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-bold">${part.name}</span>
+                                    <span class="text-xs text-slate-400">${formatMalayalamDate(w.date)}</span>
+                                </div>
+                                <div class="text-xs font-bold text-slate-200 mt-1.5">ആകെ ചെയ്ത സെറ്റുകൾ: <span class="text-emerald-400">${w.totalSets} sets</span></div>
+                            </div>
+                            <button onclick="deleteWorkout('${w.id}')" class="p-1.5 text-slate-500 hover:text-rose-400 transition" title="മായ്ക്കുക">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-1.5 bg-slate-900/70 rounded-xl p-3 border border-slate-800/70">
+                            ${w.exercises.map(ex => `
+                                <div class="flex justify-between text-xs">
+                                    <span class="text-slate-300 font-medium">${ex.name}</span>
+                                    <span class="text-white font-bold">${ex.weight} kg × ${ex.reps} <span class="text-slate-400 font-normal">(${ex.sets} sets)</span></span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${w.notes ? `<p class="text-xs text-slate-400 mt-2.5 italic">"${w.notes}"</p>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== BEST PR TRACKER ====================
+        function findLastLiftForExercise(exName) {
+            const sorted = [...appData.workouts].sort((a, b) => b.date.localeCompare(a.date));
+            for (const w of sorted) {
+                const found = w.exercises.find(e => e.name.toLowerCase() === exName.toLowerCase());
+                if (found) {
+                    return { weight: found.weight, reps: found.reps, sets: found.sets, date: w.date };
+                }
+            }
+            return null;
+        }
+
+        function toggleManualPRForm() {
+            const form = document.getElementById('manual-pr-form');
+            form.classList.toggle('hidden');
+            const partSelect = document.getElementById('pr-part');
+            partSelect.innerHTML = BODY_PARTS.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+        }
+
+        function saveManualPR() {
+            const partId = document.getElementById('pr-part').value;
+            const name = document.getElementById('pr-exercise').value.trim();
+            const weight = parseFloat(document.getElementById('pr-weight').value);
+            const reps = parseInt(document.getElementById('pr-reps').value, 10) || 1;
+
+            if (!name || isNaN(weight) || weight <= 0) {
+                showToast('എക്സർസൈസ് പേരും ശരിയായ വെയ്റ്റും നൽകുക.', 'error');
+                return;
+            }
+
+            appData.prs[name] = {
+                partId,
+                weight,
+                reps,
+                date: getOffsetDate(0)
+            };
+            appData.isSample = false;
+            saveAppData();
+
+            document.getElementById('pr-exercise').value = '';
+            document.getElementById('pr-weight').value = '';
+            document.getElementById('manual-pr-form').classList.add('hidden');
+            renderPRTab();
+            showToast(`${name} - പുതിയ ബെസ്റ്റ് PR സേവ് ചെയ്തു! 🏆`, 'pr');
+        }
+
+        function deletePR(name) {
+            showConfirm('PR മായ്ക്കുക', `"${name}" എന്നതിന്റെ ബെസ്റ്റ് PR രേഖ മായ്ക്കണമോ?`, () => {
+                delete appData.prs[name];
+                saveAppData();
+                renderPRTab();
+                showToast('PR രേഖ മായ്ച്ചു.');
+            });
+        }
+
+        function renderPRTab() {
+            // Render filter pills
+            const pills = document.getElementById('pr-filter-pills');
+            const allPills = [{ id: 'all', short: 'എല്ലാം' }, ...BODY_PARTS];
+            pills.innerHTML = allPills.map(p => `
+                <button onclick="filterPRs('${p.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                    selectedPRFilter === p.id 
+                    ? 'bg-amber-500 text-slate-950' 
+                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                }">
+                    ${p.short}
+                </button>
+            `).join('');
+
+            const grid = document.getElementById('prs-grid');
+            let entries = Object.entries(appData.prs);
+
+            if (selectedPRFilter !== 'all') {
+                entries = entries.filter(([_, info]) => info.partId === selectedPRFilter);
+            }
+
+            if (entries.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">ഈ വിഭാഗത്തിൽ PR രേഖകൾ ലഭ്യമല്ല.</div>`;
+                return;
+            }
+
+            grid.innerHTML = entries.map(([name, info]) => {
+                const part = getPartInfo(info.partId);
+                const lastLift = findLastLiftForExercise(name);
+                const diffFromPR = lastLift ? (lastLift.weight - info.weight).toFixed(1) : null;
+
+                return `
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                                <span class="text-[11px] font-bold text-emerald-400">${part.short}</span>
+                                <h3 class="text-base font-extrabold text-white">${name}</h3>
+                            </div>
+                            <button onclick="deletePR('${name.replace(/'/g, "\\'")}')" class="text-slate-500 hover:text-rose-400 p-1">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5 mt-2">
+                            <!-- Best PR Box -->
+                            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+                                <div class="text-[11px] text-amber-300 font-semibold flex items-center gap-1">
+                                    <i data-lucide="trophy" class="w-3.5 h-3.5"></i> ബെസ്റ്റ് PR
+                                </div>
+                                <div class="text-xl font-extrabold text-amber-400 mt-1">${info.weight} <span class="text-xs font-normal">kg</span></div>
+                                <div class="text-[11px] text-amber-200/80">${info.reps} reps • ${formatMalayalamDate(info.date)}</div>
+                            </div>
+
+                            <!-- Last Lifted Box -->
+                            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                                <div class="text-[11px] text-slate-400 font-semibold">അവസാനം അടിച്ചത്</div>
+                                ${lastLift ? `
+                                    <div class="text-xl font-extrabold text-white mt-1">${lastLift.weight} <span class="text-xs font-normal text-slate-400">kg</span></div>
+                                    <div class="text-[11px] text-slate-400">${lastLift.reps} reps (${formatMalayalamDate(lastLift.date)})</div>
+                                ` : `
+                                    <div class="text-sm font-bold text-slate-500 mt-2">ലോഗ് ചെയ്തിട്ടില്ല</div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function filterPRs(partId) {
+            selectedPRFilter = partId;
+            renderPRTab();
+        }
+
+        // ==================== BODY WEIGHT & MEASUREMENTS ====================
+        function setMeasurementUnit(unit) {
+            appData.unit = unit;
+            saveAppData();
+            renderBodyTab();
+        }
+
+        function saveBodyStats() {
+            const date = document.getElementById('body-date').value || getOffsetDate(0);
+            const weight = parseFloat(document.getElementById('meas-weight').value);
+
+            if (isNaN(weight) || weight <= 0) {
+                showToast('ദയവായി നിങ്ങളുടെ ബോഡി വെയ്റ്റ് (kg) നൽകുക.', 'error');
+                return;
+            }
+
+            const getVal = (id) => {
+                const v = parseFloat(document.getElementById(id).value);
+                return isNaN(v) ? null : v;
+            };
+
+            const entry = {
+                id: 'b_' + Date.now(),
+                date,
+                weight,
+                chest: getVal('meas-chest'),
+                waist: getVal('meas-waist'),
+                biceps: getVal('meas-biceps'),
+                shoulders: getVal('meas-shoulders'),
+                thighs: getVal('meas-thighs'),
+                calf: getVal('meas-calf')
+            };
+
+            appData.bodyLogs.unshift(entry);
+            appData.isSample = false;
+            saveAppData();
+
+            // Clear fields
+            ['meas-weight', 'meas-chest', 'meas-waist', 'meas-biceps', 'meas-shoulders', 'meas-thighs', 'meas-calf'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+
+            renderBodyTab();
+            showToast('ബോഡി വെയ്റ്റും അളവുകളും സേവ് ചെയ്തു!');
+        }
+
+        function deleteBodyLog(id) {
+            showConfirm('അളവ് മായ്ക്കുക', 'ഈ ബോഡി മെഷർമെൻറ് രേഖ മായ്ക്കണമോ?', () => {
+                appData.bodyLogs = appData.bodyLogs.filter(b => b.id !== id);
+                saveAppData();
+                renderBodyTab();
+                showToast('രേഖ മായ്ച്ചു.');
+            });
+        }
+
+        function renderBodyTab() {
+            const dateInput = document.getElementById('body-date');
+            if (!dateInput.value) dateInput.value = getOffsetDate(0);
+
+            // Unit button styles
+            const inchBtn = document.getElementById('unit-inch-btn');
+            const cmBtn = document.getElementById('unit-cm-btn');
+            if (appData.unit === 'inch') {
+                inchBtn.className = 'px-3 py-1 rounded-lg bg-sky-500 text-slate-950 transition';
+                cmBtn.className = 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+            } else {
+                cmBtn.className = 'px-3 py-1 rounded-lg bg-sky-500 text-slate-950 transition';
+                inchBtn.className = 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+            }
+
+            const sortedLogs = [...appData.bodyLogs].sort((a, b) => b.date.localeCompare(a.date));
+            const historyList = document.getElementById('body-history-list');
+            const unitLabel = appData.unit === 'cm' ? 'cm' : 'inch';
+
+            if (sortedLogs.length === 0) {
+                historyList.innerHTML = `<div class="bg-cardbg border border-cardborder rounded-2xl p-6 text-center text-xs text-slate-400">ബോഡി വെയ്റ്റ്, മെഷർമെൻറ്സ് വിവരങ്ങൾ ഇതുവരെ ചേർത്തിട്ടില്ല.</div>`;
+            } else {
+                historyList.innerHTML = sortedLogs.map((log, idx) => {
+                    const prev = sortedLogs[idx + 1];
+                    let weightDiffHtml = '';
+                    if (prev) {
+                        const diff = (log.weight - prev.weight).toFixed(1);
+                        if (diff != 0) {
+                            const sign = diff > 0 ? '+' : '';
+                            weightDiffHtml = `<span class="ml-2 px-2 py-0.5 rounded text-[11px] font-bold ${diff < 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'}">${sign}${diff} kg</span>`;
+                        }
+                    }
+
+                    const fields = [
+                        { label: 'ചെസ്റ്റ്', val: log.chest },
+                        { label: 'വയർ', val: log.waist },
+                        { label: 'ബൈസെപ്സ്', val: log.biceps },
+                        { label: 'ഷോൾഡർ', val: log.shoulders },
+                        { label: 'തുട', val: log.thighs },
+                        { label: 'കാഫ്', val: log.calf }
+                    ].filter(f => f.val !== null && f.val !== undefined);
+
+                    return `
+                        <div class="bg-cardbg border border-cardborder rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <span class="text-xs text-slate-400">${formatMalayalamDate(log.date)}</span>
+                                    <div class="text-lg font-extrabold text-white flex items-center mt-0.5">
+                                        ബോഡി വെയ്റ്റ്: <span class="text-emerald-400 ml-1.5">${log.weight} kg</span>
+                                        ${weightDiffHtml}
+                                    </div>
+                                </div>
+                                <button onclick="deleteBodyLog('${log.id}')" class="p-1.5 text-slate-500 hover:text-rose-400 transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            ${fields.length > 0 ? `
+                                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2 border-t border-slate-800/80">
+                                    ${fields.map(f => `
+                                        <div class="bg-slate-900/80 rounded-xl p-2 text-center">
+                                            <div class="text-[10px] text-slate-400">${f.label}</div>
+                                            <div class="text-xs font-bold text-sky-300 mt-0.5">${f.val} ${unitLabel}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            renderWeightChart(sortedLogs);
+            lucide.createIcons();
+        }
+
+        function renderWeightChart(sortedLogsDesc) {
+            const ctx = document.getElementById('weightChart').getContext('2d');
+            if (weightChartInstance) {
+                weightChartInstance.destroy();
+            }
+
+            const chronological = [...sortedLogsDesc].reverse();
+            const labels = chronological.map(l => formatMalayalamDate(l.date));
+            const dataPoints = chronological.map(l => l.weight);
+
+            weightChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels.length ? labels : ['ഡാറ്റയില്ല'],
+                    datasets: [{
+                        label: 'ബോഡി വെയ്റ്റ് (kg)',
+                        data: dataPoints.length ? dataPoints : [0],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#0b0f19',
+                        pointRadius: 5,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#cbd5e1', font: { family: '"Noto Sans Malayalam", sans-serif' } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#94a3b8', font: { size: 11 } },
+                            grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                        },
+                        y: {
+                            ticks: { color: '#94a3b8', font: { size: 11 } },
+                            grid: { color: 'rgba(51, 65, 85, 0.3)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== EXPORT & RESET ====================
+        function exportDataJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `AMNOOZ_Gym_Tracker_backup_${getOffsetDate(0)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast('നിങ്ങളുടെ ഡാറ്റ JSON ഫയലായി ഡൗൺലോഡ് ചെയ്തു.');
+        }
+
+        function promptClearSampleData() {
+            showConfirm(
+                'സാമ്പിൾ ഡാറ്റ മായ്ക്കുക',
+                'സാമ്പിൾ വർക്ക്ഔട്ടുകളും PR-കളും ബോഡി അളവുകളും മായ്ച്ച് പുതിയതായി തുടങ്ങണമോ?',
+                () => {
+                    appData = {
+                        isSample: false,
+                        unit: appData.unit || 'inch',
+                        selectedPart: 'chest',
+                        workouts: [],
+                        prs: {},
+                        bodyLogs: []
+                    };
+                    saveAppData();
+                    renderDashboard();
+                    showToast('സാമ്പിൾ ഡാറ്റ മായ്ച്ചു. ഇനി നിങ്ങളുടെ വിവരങ്ങൾ ചേർക്കാം!');
+                }
+            );
+        }
+
+        function promptResetData() {
+            showConfirm(
+                'ഡാറ്റ റീസെറ്റ് ചെയ്യുക',
+                'എല്ലാ വിവരങ്ങളും മായ്ച്ച് ആദ്യത്തെ സാമ്പിൾ ഡാറ്റയിലേക്ക് തിരികെ പോകണമോ?',
+                () => {
+                    appData = JSON.parse(JSON.stringify(SAMPLE_DATA));
+                    saveAppData();
+                    switchTab('dashboard');
+                    showToast('ആപ്പ് റീസെറ്റ് ചെയ്തു.');
+                }
+            );
+        }
+
+        // Initialize on load
+        window.onload = function() {
+            renderDashboard();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
+```
